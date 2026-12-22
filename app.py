@@ -17,8 +17,8 @@ from pptx.util import Pt
 import re
 import daily_slide
 
-APP_VERSION = "4.2"
-APP_UPDATED = "07/11/2026"
+APP_VERSION = "4.3"
+APP_UPDATED = "22/12/2026"
 SUPPORT_PHONE = "01559600495"
 SUPPORT_WA = "https://wa.me/201559600495"
 
@@ -335,6 +335,10 @@ def fill_info_slide(prs, unit_name, data, monitor, supervisor, director):
 def fill_demographic_slide(prs, unit_name, population, villages):
     """Fill demographic slide with improved formatting"""
     slide = prs.slides[2]
+
+    for shape in slide.shapes:
+        if shape.top < 0:
+            shape.top = 0
     
     for shape in slide.shapes:
         if shape.has_text_frame:
@@ -412,7 +416,8 @@ def generate_report(data, unit_name, population, villages, monitor, supervisor, 
                     [int(v) for v in dept_counts.values.tolist()[:10]], 'العدد')
         
         # Outcome chart (slide 6)
-        outcome_counts = q1_data['Outcome'].value_counts()
+        outcomes = q1_data['Outcome'].replace(r'^\s*$', pd.NA, regex=True)
+        outcome_counts = outcomes.fillna('لم تُسجَّل نتيجة بعد').value_counts()
         if outcome_counts.empty:   # كل الحالات بلا نتيجة بعد (شهر جارٍ): لا نترك الرسم بلا فئات
             outcome_counts = pd.Series({'لم تُسجَّل نتيجة بعد': len(q1_data)})
         update_chart(prs.slides[5], outcome_counts.index.tolist()[:10],
