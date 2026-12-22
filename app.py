@@ -178,6 +178,12 @@ def load_excel_files(uploaded_files):
     st.session_state.load_notes = []
     for file in uploaded_files:
         try:
+            try:   # ملف الموقع الجديد (88 عموداً) يُحوَّل تلقائياً إلى الشكل القديم
+                import new_site_adapter
+                _orig = file; file = new_site_adapter.maybe_convert(file)
+                if file is not _orig: st.session_state.load_notes.append(f"{_orig.name}: ملف الموقع الجديد حُوِّل تلقائياً إلى الشكل القديم")
+            except Exception as _e:
+                st.warning(f"تعذّر تحويل ملف الموقع الجديد تلقائياً: {_e}")
             xl = pd.ExcelFile(file)
             res, ext, src = _pick_sheets(xl.sheet_names)
             parts, used = [], []
@@ -407,6 +413,8 @@ def generate_report(data, unit_name, population, villages, monitor, supervisor, 
         
         # Outcome chart (slide 6)
         outcome_counts = q1_data['Outcome'].value_counts()
+        if outcome_counts.empty:   # كل الحالات بلا نتيجة بعد (شهر جارٍ): لا نترك الرسم بلا فئات
+            outcome_counts = pd.Series({'لم تُسجَّل نتيجة بعد': len(q1_data)})
         update_chart(prs.slides[5], outcome_counts.index.tolist()[:10],
                     [int(v) for v in outcome_counts.values.tolist()[:10]], 'العدد')
         

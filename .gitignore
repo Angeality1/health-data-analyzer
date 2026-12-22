@@ -1,0 +1,9 @@
+# بيانات المرضى والتقارير لا تُرفع أبداً إلى المستودع العام
+*.xlsx
+*.xls
+*.csv
+*.pdf
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
