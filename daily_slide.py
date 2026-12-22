@@ -25,7 +25,9 @@ def daily_frame(data):
     else: ins = pd.Series(pd.NaT, index=data.index)
     ok = rep.notna()
     if not ok.any(): return None
-    days = pd.date_range(rep[ok].min(), rep[ok].max(), freq="D")
+    start = rep[ok].min().to_period("M").start_time.normalize()
+    end = rep[ok].max().to_period("M").end_time.normalize()
+    days = pd.date_range(start, end, freq="D")
     if "DurationBetweenInsertAndReportDate" in data.columns: delay = pd.to_numeric(data["DurationBetweenInsertAndReportDate"], errors="coerce")
     else: delay = (ins - rep).dt.days
     delay = delay.where(delay.notna(), (ins - rep).dt.days).clip(lower=0)

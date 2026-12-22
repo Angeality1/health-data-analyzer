@@ -17,7 +17,7 @@ from pptx.util import Pt
 import re
 import daily_slide
 
-APP_VERSION = "4.4"
+APP_VERSION = "4.5"
 APP_UPDATED = "22/12/2026"
 SUPPORT_PHONE = "01559600495"
 SUPPORT_WA = "https://wa.me/201559600495"
@@ -220,12 +220,21 @@ def load_excel_files(uploaded_files):
 
     return district_data
 
+def report_period(data):
+    if "reptdate_gen" not in data.columns:
+        return None, None
+    dates = pd.to_datetime(data["reptdate_gen"], errors="coerce", utc=True).dt.tz_localize(None).dropna()
+    if dates.empty:
+        return None, None
+    start = dates.min().to_period("M").start_time.normalize()
+    end = dates.max().to_period("M").end_time.normalize()
+    return start, end
+
 def fill_cover_slide(prs, unit_name, data):
     """Fill cover slide with improved formatting"""
     slide = prs.slides[0]
     
-    min_date = data['reptdate_gen'].min() if 'reptdate_gen' in data.columns else None
-    max_date = data['reptdate_gen'].max() if 'reptdate_gen' in data.columns else None
+    min_date, max_date = report_period(data)
     
     for shape in slide.shapes:
         if shape.has_text_frame:
@@ -257,8 +266,7 @@ def fill_info_slide(prs, unit_name, data, monitor, supervisor, director):
     """Fill info slide with improved formatting"""
     slide = prs.slides[1]
     
-    min_date = data['reptdate_gen'].min() if 'reptdate_gen' in data.columns else None
-    max_date = data['reptdate_gen'].max() if 'reptdate_gen' in data.columns else None
+    min_date, max_date = report_period(data)
     
     for shape in slide.shapes:
         if shape.has_text_frame:
@@ -512,10 +520,7 @@ def step(n, title, sub=""):
 
 
 def period_of(df):
-    if 'reptdate_gen' not in df.columns:
-        return None, None
-    d = pd.to_datetime(df['reptdate_gen'], errors='coerce', utc=True).dt.tz_localize(None)
-    return d.min(), d.max()
+    return report_period(df)
 
 
 def slice_unit(selected_unit):
