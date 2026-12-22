@@ -310,7 +310,13 @@ def fill_info_slide(prs, unit_name, data, monitor, supervisor, director):
                     p.font.name = 'Arial (Body)'
                     p.font.size = Pt(28)
                     p.font.bold = True
-                    p.alignment = 1
+                    p.alignment = 2  # وسط: كان يسار فيخرج النص الطويل (ديسمبر…) من حافة الشريحة
+                    try:  # صندوق التاريخ في القالب ضيق (343pt) ولا يلتف؛ نمركزه بعرض 92% من الشريحة
+                        _sw = slide.part.package.presentation_part.presentation.slide_width
+                        shape.width = int(_sw * 0.92); shape.left = int((_sw - shape.width) / 2)
+                        shape.text_frame.word_wrap = False
+                    except Exception:
+                        pass
     
     # Update staff names by shape index
     if len(slide.shapes) > 8 and slide.shapes[8].has_text_frame:
