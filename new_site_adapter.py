@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """محوّل (mapper) من ملف «تقرير الإبلاغ العام» للموقع الجديد (88 عموداً، مفاتيح camelCase) إلى الشكل القديم (44 عموداً)
 الذي يفهمه برنامج/موقع تحليل البيانات (شيت «محل سكن»، العناوين ReportingGov ... ID).
   python report_to_legacy.py ملف_جديد.xlsx [ملف_قديم_الشكل.xlsx]
@@ -113,6 +113,73 @@ def convert_file(src, dst=None):
 
 
 
+# Ministry's direct Arabic export has two header rows (group, label).
+# Duplicate labels such as المحافظة are distinguished by their group.
+MINISTRY_FIELDS = {
+    ("بيانات السجل", "رقم السجل"): "id",
+    ("بيانات السجل", "تاريخ التسجيل"): "createdDate",
+    ("بيانات الإبلاغ", "المحافظة"): "incidentGovernment",
+    ("بيانات الإبلاغ", "الإدارة"): "incidentHealthAdministration",
+    ("بيانات الإبلاغ", "مصدر الإبلاغ"): "incidentSource",
+    ("بيانات الإبلاغ", "القسم"): "incidentDepartment",
+    ("بيانات الإبلاغ", "تاريخ اكتشاف الحالة"): "caseDiscoveryDate",
+    ("بيانات الإبلاغ", "الجنسية"): "nationality",
+    ("بيانات الإبلاغ", "الرقم القومي"): "nationalId",
+    ("البيانات الديموجرافية", "الاسم الأول"): "firstName",
+    ("البيانات الديموجرافية", "اسم الأب"): "secondName",
+    ("البيانات الديموجرافية", "اسم الجد"): "thirdName",
+    ("البيانات الديموجرافية", "اسم العائلة"): "familyName",
+    ("البيانات الديموجرافية", "رقم التليفون 1"): "phoneNo1",
+    ("البيانات الديموجرافية", "الجنس"): "gender",
+    ("البيانات الديموجرافية", "تاريخ الميلاد"): "birthDate",
+    ("البيانات الديموجرافية", "العمر"): "age",
+    ("البيانات الديموجرافية", "نوع العمر"): "ageType",
+    ("البيانات الديموجرافية", "الحالة الاجتماعية"): "maritalStatus",
+    ("البيانات الديموجرافية", "التصنيف الوظيفي"): "patientJobCategory",
+    ("البيانات الديموجرافية", "الوظيفة"): "patientJobName",
+    ("البيانات الديموجرافية", "مكان العمل / اسم المدرسة"): "workAddress",
+    ("محل الإقامة", "المحافظة"): "homeGovernment",
+    ("محل الإقامة", "الإدارة"): "homeHealthAdministration",
+    ("محل الإقامة", "مكتب الصحة التابع له"): "homeHealthOffice",
+    ("محل الإقامة", "المنطقة - القرية"): "homePrincipality",
+    ("محل الإقامة", "العنوان التفصيلي"): "livingAddress",
+    ("التشخيص", "رقم المريض بالمستشفى"): "patientHospitalNo",
+    ("التشخيص", "اسم الطبيب مكتشف الحالة"): "doctorName",
+    ("التشخيص", "التشخيص الابتدائي"): "initialDiagnosis",
+    ("التشخيص", "تاريخ بداية الأعراض"): "infectionDate",
+    ("التشخيص", "تاريخ دخول المستشفى"): "hospitalEntryDate",
+    ("التشخيص", "تاريخ الخروج"): "hospitalLeaveDate",
+    ("التشخيص", "حالة المريض"): "finalResult",
+    ("التشخيص", "تصنيف الحالة"): "caseResultCategory",
+    ("التشخيص", "التشخيص النهائي حسب نتيجة المعمل"): "finalDiagnosis",
+    ("التشخيص", "التشخيص النهائي حسب تذكرة المريض"): "finalDiagnosisByTicket",
+    ("الفحوص المعملية", "المرض"): "labDisease",
+    ("الفحوص المعملية", "العينة"): "labSample",
+    ("الفحوص المعملية", "الاختبار المعملى"): "labTest",
+    ("الفحوص المعملية", "نتيجة الاختبار المعملى"): "labResult",
+}
+
+def read_ministry(file):
+    import openpyxl
+    if hasattr(file, "seek"): file.seek(0)
+    wb = openpyxl.load_workbook(file, read_only=True, data_only=True)
+    try:
+        ws = wb["الإبلاغ العام"]
+        it = ws.iter_rows(values_only=True)
+        groups, labels = next(it), next(it)
+        keys = [MINISTRY_FIELDS.get((s(g), s(h))) for g, h in zip(groups, labels)]
+        needed = {"id", "caseDiscoveryDate", "gender", "age", "ageType",
+                  "homeHealthAdministration", "homeHealthOffice", "initialDiagnosis"}
+        if not needed.issubset(set(keys)):
+            raise ValueError("عناوين تقرير الإبلاغ العام غير مدعومة أو ناقصة")
+        used = [k for k in keys if k]
+        if len(used) != len(set(used)):
+            raise ValueError("عناوين مكررة في تقرير الإبلاغ العام")
+        return [dict((k, v) for k, v in zip(keys, row) if k)
+                for row in it if any(v is not None and v != "" for v in row)]
+    finally:
+        wb.close()
+
 def maybe_convert(file):
     """إن كان الملف بصيغة الموقع الجديد (ورقتا «بيانات» + «meta») يرجع ملفاً بالشكل القديم (BytesIO بنفس الاسم)؛ وإلا يرجع الملف كما هو."""
     import io as _io, openpyxl
@@ -124,8 +191,11 @@ def maybe_convert(file):
     except Exception:
         if hasattr(file, "seek"): file.seek(0)
         return file
-    if "بيانات" not in names or "meta" not in names:
+    if "الإبلاغ العام" in names:
+        rows = [convert_row(r) for r in read_ministry(file)]
+    elif "بيانات" in names and "meta" in names:
+        rows = [convert_row(r) for r in read_new(file)]
+    else:
         return file
-    rows = [convert_row(r) for r in read_new(file)]
     buf = _io.BytesIO(); write_legacy(rows, buf); buf.seek(0); buf.name = getattr(file, "name", "new_site.xlsx")
     return buf

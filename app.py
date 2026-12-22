@@ -17,7 +17,7 @@ from pptx.util import Pt
 import re
 import daily_slide
 
-APP_VERSION = "4.3"
+APP_VERSION = "4.4"
 APP_UPDATED = "22/12/2026"
 SUPPORT_PHONE = "01559600495"
 SUPPORT_WA = "https://wa.me/201559600495"
